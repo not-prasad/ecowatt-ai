@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Smart Relay Explainer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #f5f5f3;
+    color: #1a1a18;
+    padding: 24px 16px;
+    min-height: 100vh;
+  }
+  h1 { font-size: 20px; font-weight: 500; margin-bottom: 6px; }
+  .subtitle { font-size: 14px; color: #666; margin-bottom: 20px; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.55} }
+  @keyframes flow { to { stroke-dashoffset: -24; } }
+  @keyframes spark { 0%,100%{opacity:0} 50%{opacity:1} }
+  .signal-line { stroke-dasharray: 8 6; animation: flow 1s linear infinite; }
+  .signal-line.paused { animation-play-state: paused; opacity: 0.2; }
+  .blink { animation: pulse 1s ease-in-out infinite; }
+  .spark { animation: spark 0.4s ease-in-out infinite; }
+
+  .step-btn {
+    background: #f0ede8;
+    border: 0.5px solid #ccc;
+    border-radius: 8px;
+    color: #1a1a18;
+    font-size: 13px;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: background .15s;
+    font-family: inherit;
+  }
+  .step-btn:hover { background: #e5e2dc; }
+  .step-btn.active {
+    background: #dbeeff;
+    color: #1455a4;
+    border-color: #8bbce8;
+  }
+  .power-btn {
+    border: 0.5px solid #ccc;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 20px;
+    cursor: pointer;
+    transition: background .2s, color .2s;
+    font-family: inherit;
+  }
+  .power-btn.on { background: #e2f5e2; color: #1a6e1a; border-color: #7ec87e; }
+  .power-btn.off { background: #fde8e8; color: #a32d2d; border-color: #e89494; }
+
+  #desc-box {
+    background: #f0ede8;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+    min-height: 44px;
+    margin-bottom: 12px;
+    border: 0.5px solid #ddd;
+    line-height: 1.6;
+  }
+  #status-bar {
+    text-align: center;
+    font-size: 15px;
+    font-weight: 500;
+    color: #555;
+    margin: 4px 0 12px;
+  }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .controls { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
+  svg { display: block; width: 100%; }
+
+  /* dark mode */
+  @media (prefers-color-scheme: dark) {
+    body { background: #1a1a18; color: #e0ddd6; }
+    .step-btn { background: #2c2c2a; border-color: #444; color: #e0ddd6; }
+    .step-btn:hover { background: #383835; }
+    .step-btn.active { background: #0c3a5e; color: #7bbde8; border-color: #3a6f9e; }
+    #desc-box { background: #252522; border-color: #3a3a37; color: #e0ddd6; }
+    #status-bar { color: #aaa; }
+    .power-btn.on { background: #0d3d0d; color: #7ec87e; border-color: #3a7a3a; }
+    .power-btn.off { background: #3d0d0d; color: #e89494; border-color: #7a3a3a; }
+    .subtitle { color: #999; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Smart Relay — How It Works</h1>
+<p class="subtitle">Click each step to see how tapping your phone physically cuts power to the AC</p>
+
+<div class="pills">
+  <button class="step-btn active" id="btn-0" onclick="goStep(0)">1 · You tap</button>
+  <button class="step-btn" id="btn-1" onclick="goStep(1)">2 · Message sent</button>
+  <button class="step-btn" id="btn-2" onclick="goStep(2)">3 · ESP32 receives</button>
+  <button class="step-btn" id="btn-3" onclick="goStep(3)">4 · GPIO fires</button>
+  <button class="step-btn" id="btn-4" onclick="goStep(4)">5 · Relay breaks</button>
+  <button class="step-btn" id="btn-5" onclick="goStep(5)">6 · AC off ✓</button>
+</div>
+
+<div id="desc-box">You open the app and tap <strong>Turn Off AC</strong>. That's all you do.</div>
+
+<svg viewBox="0 0 680 370" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <!-- PHONE -->
+  <rect x="30" y="80" width="80" height="140" rx="10" fill="none" stroke="#888" stroke-width="1.2"/>
+  <rect x="38" y="96" width="64" height="96" rx="4" fill="#e8e5de"/>
+  <circle cx="70" cy="208" r="5" fill="none" stroke="#bbb" stroke-width="1"/>
+  <rect x="58" y="86" width="24" height="3" rx="2" fill="#bbb"/>
+  <rect id="tap-btn" x="46" y="154" width="48" height="22" rx="5" fill="#e24b4a" opacity="0.85"/>
+  <text id="tap-text" x="70" y="169" text-anchor="middle" font-size="9" font-weight="500" fill="#fff" font-family="sans-serif">Turn Off AC</text>
+  <g opacity="0.5">
+    <path d="M56 115 Q70 103 84 115" fill="none" stroke="#888" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M60 121 Q70 113 80 121" fill="none" stroke="#888" stroke-width="1.2" stroke-linecap="round"/>
+    <circle cx="70" cy="127" r="2.5" fill="#888"/>
+  </g>
+  <text x="70" y="240" text-anchor="middle" font-size="12" fill="#888" font-family="sans-serif">Your phone</text>
+
+  <!-- sig 1: phone → cloud -->
+  <line id="sig-1" x1="110" y1="150" x2="200" y2="150" stroke="#378ADD" stroke-width="2" fill="none" class="signal-line paused" marker-end="url(#arrow)"/>
+
+  <!-- CLOUD -->
+  <ellipse cx="250" cy="150" rx="44" ry="28" fill="none" stroke="#bbb" stroke-width="1"/>
+  <ellipse cx="235" cy="155" rx="28" ry="18" fill="none" stroke="#bbb" stroke-width="1"/>
+  <ellipse cx="265" cy="158" rx="26" ry="16" fill="none" stroke="#bbb" stroke-width="1"/>
+  <rect x="210" y="145" width="82" height="30" fill="#f5f5f3"/>
+  <text x="250" y="156" text-anchor="middle" font-size="12" fill="#888" font-family="sans-serif">Wi-Fi</text>
+  <text x="250" y="168" text-anchor="middle" font-size="12" fill="#888" font-family="sans-serif">Internet</text>
+  <text x="250" y="205" text-anchor="middle" font-size="12" fill="#888" font-family="sans-serif">The message</text>
+  <text x="250" y="218" text-anchor="middle" font-size="12" fill="#888" font-family="sans-serif">travels here</text>
+
+  <!-- sig 2: cloud → ESP32 -->
+  <line id="sig-2" x1="296" y1="150" x2="356" y2="150" stroke="#1D9E75" stroke-width="2" fill="none" class="signal-line paused" marker-end="url(#arrow)"/>
+
+  <!-- ESP32 -->
+  <rect x="360" y="116" width="88" height="68" rx="6" fill="none" stroke="#bbb" stroke-width="1.2"/>
+  <rect x="368" y="124" width="72" height="52" rx="4" fill="#e8e5de"/>
+  <line x1="360" y1="130" x2="350" y2="130" stroke="#bbb" stroke-width="1"/>
+  <line x1="360" y1="140" x2="350" y2="140" stroke="#bbb" stroke-width="1"/>
+  <line x1="360" y1="150" x2="350" y2="150" stroke="#bbb" stroke-width="1"/>
+  <line x1="360" y1="160" x2="350" y2="160" stroke="#bbb" stroke-width="1"/>
+  <line x1="360" y1="170" x2="350" y2="170" stroke="#bbb" stroke-width="1"/>
+  <line x1="448" y1="130" x2="458" y2="130" stroke="#bbb" stroke-width="1"/>
+  <line x1="448" y1="140" x2="458" y2="140" stroke="#bbb" stroke-width="1"/>
+  <line x1="448" y1="150" x2="458" y2="150" stroke="#bbb" stroke-width="1"/>
+  <line x1="448" y1="160" x2="458" y2="160" stroke="#bbb" stroke-width="1"/>
+  <line x1="448" y1="170" x2="458" y2="170" stroke="#bbb" stroke-width="1"/>
+  <text x="404" y="147" text-anchor="middle" font-size="14" font-weight="500" fill="#1a1a18" font-family="sans-serif">ESP32</text>
+  <text x="404" y="162" text-anchor="middle" font-size="12" fill="#888" font-family="sans-serif">Wi-Fi chip</text>
+  <circle id="esp-led" cx="424" cy="175" r="4" fill="#888" opacity="0.3"/>
+  <text x="404" y="205" text-anchor="middle" font-size="12" fill="#888" font-family="sans-serif">Brain inside</text>
+  <text x="404" y="218" text-anchor="middle" font-size="12" fill="#888" font-family="sans-serif">your switchboard</text>
+
+  <!-- sig 3: ESP32 → relay -->
+  <line id="sig-3" x1="458" y1="150" x2="514" y2="150" stroke="#D85A30" stroke-width="2" fill="none" class="signal-line paused" marker-end="url(#arrow)"/>
+
+  <!-- RELAY -->
+  <rect x="518" y="116" width="76" height="68" rx="6" fill="none" stroke="#bbb" stroke-width="1.2"/>
+  <rect x="526" y="124" width="60" height="52" rx="4" fill="#e8e5de"/>
+  <rect x="535" y="132" width="30" height="14" rx="3" fill="none" stroke="#bbb" stroke-width="1"/>
+  <text x="556" y="143" text-anchor="middle" font-size="11" fill="#888" font-family="sans-serif">coil</text>
+  <line id="relay-arm-on" x1="534" y1="162" x2="574" y2="155" stroke="#1a6e1a" stroke-width="2" stroke-linecap="round"/>
+  <line id="relay-arm-off" x1="534" y1="162" x2="566" y2="146" stroke="#a32d2d" stroke-width="2" stroke-linecap="round" opacity="0"/>
+  <circle cx="534" cy="162" r="3" fill="#888"/>
+  <circle cx="574" cy="155" r="3" fill="#888"/>
+  <text x="556" y="188" text-anchor="middle" font-size="14" font-weight="500" fill="#1a1a18" font-family="sans-serif">Relay</text>
+  <text x="556" y="205" text-anchor="middle" font-size="12" fill="#888" font-family="sans-serif">Physical switch</text>
+  <text x="556" y="218" text-anchor="middle" font-size="12" fill="#888" font-family="sans-serif">(SSR / EMR)</text>
+
+  <!-- POWER WIRE -->
+  <line id="power-on" x1="594" y1="155" x2="638" y2="155" stroke="#1a6e1a" stroke-width="2.5" stroke-linecap="round"/>
+  <line id="power-off-a" x1="594" y1="155" x2="610" y2="155" stroke="#a32d2d" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+  <line id="power-off-b" x1="628" y1="155" x2="638" y2="155" stroke="#a32d2d" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+  <text id="spark-mark" x="619" y="151" text-anchor="middle" font-size="11" class="spark" fill="#BA7517" opacity="0">⚡</text>
+
+  <!-- AC UNIT -->
+  <rect x="638" y="90" width="36" height="120" rx="6" fill="none" stroke="#bbb" stroke-width="1.2"/>
+  <rect x="644" y="98" width="24" height="104" rx="3" fill="#e8e5de"/>
+  <line x1="645" y1="112" x2="667" y2="112" stroke="#ccc" stroke-width="0.5"/>
+  <line x1="645" y1="124" x2="667" y2="124" stroke="#ccc" stroke-width="0.5"/>
+  <line x1="645" y1="136" x2="667" y2="136" stroke="#ccc" stroke-width="0.5"/>
+  <line x1="645" y1="148" x2="667" y2="148" stroke="#ccc" stroke-width="0.5"/>
+  <line x1="645" y1="160" x2="667" y2="160" stroke="#ccc" stroke-width="0.5"/>
+  <line x1="645" y1="172" x2="667" y2="172" stroke="#ccc" stroke-width="0.5"/>
+  <line x1="645" y1="184" x2="667" y2="184" stroke="#ccc" stroke-width="0.5"/>
+  <circle id="ac-led" cx="656" cy="195" r="5" fill="#1a6e1a" opacity="0.8"/>
+  <text x="656" y="230" text-anchor="middle" font-size="12" fill="#888" font-family="sans-serif">AC unit</text>
+
+  <!-- bottom highlight labels -->
+  <text id="lbl-phone"  x="70"  y="265" text-anchor="middle" font-size="12" fill="#185FA5" font-family="sans-serif" opacity="0">Tap sends</text>
+  <text id="lbl-phone2" x="70"  y="278" text-anchor="middle" font-size="12" fill="#185FA5" font-family="sans-serif" opacity="0">a message</text>
+  <text id="lbl-cloud"  x="250" y="265" text-anchor="middle" font-size="12" fill="#185FA5" font-family="sans-serif" opacity="0">Travels over</text>
+  <text id="lbl-cloud2" x="250" y="278" text-anchor="middle" font-size="12" fill="#185FA5" font-family="sans-serif" opacity="0">Wi-Fi internet</text>
+  <text id="lbl-esp"    x="404" y="265" text-anchor="middle" font-size="12" fill="#185FA5" font-family="sans-serif" opacity="0">Chip receives</text>
+  <text id="lbl-esp2"   x="404" y="278" text-anchor="middle" font-size="12" fill="#185FA5" font-family="sans-serif" opacity="0">"state: OFF"</text>
+  <text id="lbl-relay"  x="556" y="265" text-anchor="middle" font-size="12" fill="#185FA5" font-family="sans-serif" opacity="0">Switch flips</text>
+  <text id="lbl-relay2" x="556" y="278" text-anchor="middle" font-size="12" fill="#185FA5" font-family="sans-serif" opacity="0">physically</text>
+  <text id="lbl-ac"     x="656" y="265" text-anchor="middle" font-size="12" fill="#a32d2d" font-family="sans-serif" opacity="0">Power</text>
+  <text id="lbl-ac2"    x="656" y="278" text-anchor="middle" font-size="12" fill="#a32d2d" font-family="sans-serif" opacity="0">cut off!</text>
+</svg>
+
+<div id="status-bar">Click a step above to see what happens →</div>
+
+<div class="controls">
+  <button class="power-btn on" id="main-toggle" onclick="togglePower()">AC is ON — tap to turn off</button>
+  <button class="step-btn" onclick="nextStep()" style="padding:6px 18px;">Next step →</button>
+</div>
+
+<script>
+const steps = [
+  { desc: 'You open the app and tap <strong>Turn Off AC</strong>. That\'s all you do — the rest is automatic.', status: '📱 Step 1: You tapped the button', active:['phone'], signals:[], relayOpen:false, espLit:false, acOff:false },
+  { desc: 'Your phone sends a tiny <strong>message</strong> over Wi-Fi: <em>"Turn off the AC!"</em> — just like sending a WhatsApp message.', status: '📡 Step 2: Message flying through the internet', active:['cloud'], signals:['sig-1'], relayOpen:false, espLit:false, acOff:false },
+  { desc: 'A small <strong>Wi-Fi chip (ESP32)</strong> inside your switchboard receives the message. It reads: <em>state: false</em>. It knows what to do.', status: '🧠 Step 3: ESP32 got the message', active:['esp'], signals:['sig-1','sig-2'], relayOpen:false, espLit:true, acOff:false },
+  { desc: 'The ESP32 sends a tiny <strong>electrical signal (0V/3.3V)</strong> from one of its legs (GPIO pin) to the relay. Think of it like a finger flicking a switch.', status: '⚡ Step 4: GPIO pin fires a signal', active:['relay'], signals:['sig-1','sig-2','sig-3'], relayOpen:false, espLit:true, acOff:false },
+  { desc: 'The <strong>Relay</strong> (a physical switch) receives the signal and physically <strong>opens the circuit</strong> — breaking the wire like pulling a plug.', status: '🔌 Step 5: Relay flips — wire broken!', active:['relay'], signals:['sig-1','sig-2','sig-3'], relayOpen:true, espLit:true, acOff:false },
+  { desc: '✅ Done! No electric current reaches the AC anymore. It\'s off — <strong>physically cut off</strong>, not just a software signal.', status: '✅ Step 6: AC is completely OFF', active:['ac'], signals:['sig-1','sig-2','sig-3'], relayOpen:true, espLit:true, acOff:true },
+];
+
+let cur = 0;
+let acOn = true;
+
+function g(id){ return document.getElementById(id); }
+function show(id, v){ g(id).style.opacity = v?'1':'0'; if(g(id+'2')) g(id+'2').style.opacity = v?'1':'0'; }
+
+function applyStep(s){
+  const st = steps[s];
+  g('desc-box').innerHTML = st.desc;
+  g('status-bar').textContent = st.status;
+  for(let i=0;i<6;i++) g('btn-'+i).className='step-btn'+(i===s?' active':'');
+
+  ['sig-1','sig-2','sig-3'].forEach(id=>{
+    const el = g(id);
+    st.signals.includes(id) ? el.classList.remove('paused') : el.classList.add('paused');
+  });
+
+  const led = g('esp-led');
+  led.setAttribute('fill', st.espLit?'#1a6e1a':'#888');
+  led.setAttribute('opacity', st.espLit?'0.9':'0.3');
+  st.espLit ? led.classList.add('blink') : led.classList.remove('blink');
+
+  g('relay-arm-on').style.opacity  = st.relayOpen?'0':'1';
+  g('relay-arm-off').style.opacity = st.relayOpen?'1':'0';
+  g('power-on').style.opacity      = st.relayOpen?'0':'1';
+  g('power-off-a').style.opacity   = st.relayOpen?'1':'0';
+  g('power-off-b').style.opacity   = st.relayOpen?'1':'0';
+  g('spark-mark').style.opacity    = st.relayOpen?'1':'0';
+
+  g('ac-led').setAttribute('fill', st.acOff?'#a32d2d':'#1a6e1a');
+
+  show('lbl-phone',  st.active.includes('phone'));
+  show('lbl-cloud',  st.active.includes('cloud'));
+  show('lbl-esp',    st.active.includes('esp'));
+  show('lbl-relay',  st.active.includes('relay'));
+  show('lbl-ac',     st.active.includes('ac'));
+}
+
+function goStep(s){ cur=s; applyStep(s); }
+function nextStep(){ cur=(cur+1)%steps.length; applyStep(cur); }
+function togglePower(){
+  acOn=!acOn;
+  const btn=g('main-toggle');
+  if(acOn){ btn.className='power-btn on'; btn.textContent='AC is ON — tap to turn off'; cur=0; applyStep(0); }
+  else     { btn.className='power-btn off'; btn.textContent='AC is OFF — tap to turn on'; cur=5; applyStep(5); }
+}
+
+applyStep(0);
+</script>
+</body>
+</html>

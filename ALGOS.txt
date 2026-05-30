@@ -1,0 +1,35 @@
+1. Linear Regression
+ this model predicts the electricity bill. It learns from past data — like if temperature goes up, bill goes up — and finds a straight-line formula to estimate the bill from all the inputs together."
+2. Random Forest
+"This is a backup model for when the pattern isn't a straight line. It builds many small decision trees, each giving a prediction, and takes the average. More trees = more accurate and stable result."
+3. Autoregressive Time-Series
+"This model looks at past electricity usage to predict future usage. Like — if consumption was high last 3 months, it'll likely be high next month too. It also adds a wave pattern to capture day/night cycles automatically."
+4. Anomaly Detection
+"This is the smart alert system. It watches live readings and flags anything suspicious — like a sudden voltage spike, low power factor, or overload. Rule-based means we set fixed thresholds, and Isolation Forest is an ML technique that spots readings that look too different from normal."
+
+
+
+
+
+
+This is a classic question that examiners love to ask!
+
+The short answer is: We connect the IoT system right after the government's main electricity meter, and before your home's main distribution board (the fuse/MCB box).
+
+Here is the simple breakdown of how it's physically wired:
+
+1. The Main Point of Connection (Where it sits)
+Think of the electrical flow like a water pipe: $$\text{Government Power Grid} \rightarrow \text{Government Utility Meter} \rightarrow \color{green}{\textbf{Our IoT Smart Meter}} \rightarrow \text{Home MCB (Breaker Box)} \rightarrow \text{Appliances}$$
+
+By placing our IoT device right after the official meter, we can monitor the total electricity coming into the house.
+
+2. How the Sensors Connect to the Wires (Parallel vs. Series)
+To measure electricity, our sensors need to connect to the main power wires (Live and Neutral):
+
+For Voltage (Parallel Connection):
+We tap a tiny connection onto the Live wire and Neutral wire. This acts like a voltmeter to measure the pressure of the electricity ($230\text{V}$).
+For Current (Non-Invasive Clamp):
+We do not cut the main wire. Instead, we use a Split-Core CT (Current Transformer) clamp that just clips around the main Live wire. It reads the magnetic field created by flowing electricity to measure the current ($Amps$). This is 100% safe and non-invasive!
+3. For Appliance Control (Relays)
+If we want to turn off specific heavy appliances (like the AC or Geyser), we wire a Relay in Series (acting as a switch) along the individual live wire feeding that specific appliance inside the MCB panel.
+3:20 PM
